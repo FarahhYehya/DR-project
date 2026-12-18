@@ -1,0 +1,64 @@
+{
+ "cohort": "DDR+FGADR",
+ "train_sources": [
+  "DDR",
+  "FGADR"
+ ],
+ "imbalance": "weights",
+ "class_weight_power": 0.5,
+ "backbone": "efficientnet_b3",
+ "pretrained": true,
+ "profile": "full",
+ "train_size": 1024,
+ "batch": 4,
+ "accum": 4,
+ "epochs": 12,
+ "patience": 4,
+ "lr": 0.0002,
+ "head_lr_mult": 5.0,
+ "weight_decay": 0.01,
+ "warmup_epochs": 1,
+ "ema_decay": 0.998,
+ "drop": 0.3,
+ "grad_clip": 1.0,
+ "color_mode": "clahe",
+ "aug": {
+  "version": "aug-v2-conservative",
+  "rot_deg": 10.0,
+  "hflip_p": 0.5,
+  "zoom": [
+   0.95,
+   1.05
+  ],
+  "shift": 0.03,
+  "brightness": [
+   0.9,
+   1.1
+  ],
+  "contrast": [
+   0.9,
+   1.1
+  ],
+  "gamma": [
+   0.9,
+   1.1
+  ]
+ },
+ "preproc_version": "geom-v2",
+ "cache_size": 1024,
+ "dup_rule": {
+  "version": "eda-v1",
+  "phash_thr": 8,
+  "dhash_thr": 10,
+  "corr_thr": 0.9
+ },
+ "split_sha": "317d43c145",
+ "dry_run": false,
+ "head_version": "fp32-head; coral ordered softplus cut-points v1",
+ "amp": true,
+ "amp_dtype": "torch.bfloat16",
+ "exp_hash": "9688be3394",
+ "loss": "reg",
+ "seed": 42,
+ "config_hash": "67c7db1cd4"
+}

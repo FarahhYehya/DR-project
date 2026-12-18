@@ -1,0 +1,6 @@
+# keep Unix line endings in the repo and in the working copy (scripts run in WSL)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.npz binary
+*.zip binary

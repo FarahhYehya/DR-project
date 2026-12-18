@@ -1,0 +1,23 @@
+{
+ "winner": "ce",
+ "table": {
+  "best_epoch": {
+   "ce": 8,
+   "reg": 12,
+   "coral": 12
+  },
+  "val_qwk_natural": {
+   "ce": 0.90796,
+   "reg": 0.90736,
+   "coral": 0.90263
+  },
+  "val_qwk_tuned": {
+   "ce": 0.93431,
+   "reg": 0.92075,
+   "coral": 0.93362
+  }
+ },
+ "selected_on": "validation QWK with tuned cut-points",
+ "exp_id": "DDR+FGADR_weights0.5_1024px_clahe_aug-v2-conservative_geom-v2_9688be3394",
+ "stage_a": true
+}

@@ -1,0 +1,29 @@
+{
+  "seg_loss": "bce_dice",
+  "rule": "best val mean AP; within 0.01 -> better (AP_MA+AP_SE)/2",
+  "table": [
+    {
+      "run": "B2-lock-focal_tversky_s0_nogit",
+      "loss": "focal_tversky",
+      "step": 2000,
+      "AP_MA": 0.319186050492814,
+      "AP_HE": 0.7132590772580695,
+      "AP_EX": 0.6378989072604164,
+      "AP_SE": 0.6526644798735057,
+      "AP_mean": 0.5807521287212014,
+      "AP_MA_SE": 0.48592526518315987
+    },
+    {
+      "run": "B2-lock-bce_dice_s0_nogit",
+      "loss": "bce_dice",
+      "step": 2400,
+      "AP_MA": 0.331399851704725,
+      "AP_HE": 0.6842547297389059,
+      "AP_EX": 0.6170458026506533,
+      "AP_SE": 0.668934193009055,
+      "AP_mean": 0.5754086442758348,
+      "AP_MA_SE": 0.50016702235689
+    }
+  ],
+  "decided": "2026-12-18 10:24"
+}

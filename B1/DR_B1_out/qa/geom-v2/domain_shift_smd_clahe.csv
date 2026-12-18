@@ -1,0 +1,40 @@
+stage,feature,SMD_FGADR_minus_DDR,shift
+colour (clahe),mean_R,0.55,moderate
+colour (clahe),mean_G,0.03,small
+colour (clahe),mean_B,0.12,small
+colour (clahe),L_mean,0.31,small
+colour (clahe),L_p5,-0.42,small
+colour (clahe),L_p95,0.45,small
+colour (clahe),a_mean,0.68,moderate
+colour (clahe),b_mean,0.21,small
+colour (clahe),sat_mean,0.17,small
+colour (clahe),hue_mean,-0.18,small
+colour (clahe),dark_frac,0.3,small
+colour (clahe),bright_frac,-0.1,small
+colour (clahe),sharpness,1.82,large
+geometry,mean_R,0.27,small
+geometry,mean_G,-0.17,small
+geometry,mean_B,-0.1,small
+geometry,L_mean,0.06,small
+geometry,L_p5,0.17,small
+geometry,L_p95,-0.14,small
+geometry,a_mean,0.69,moderate
+geometry,b_mean,0.24,small
+geometry,sat_mean,0.18,small
+geometry,hue_mean,-0.06,small
+geometry,dark_frac,-0.14,small
+geometry,bright_frac,-0.12,small
+geometry,sharpness,1.87,large
+raw,mean_R,0.27,small
+raw,mean_G,-0.17,small
+raw,mean_B,-0.1,small
+raw,L_mean,0.06,small
+raw,L_p5,0.18,small
+raw,L_p95,-0.14,small
+raw,a_mean,0.69,moderate
+raw,b_mean,0.24,small
+raw,sat_mean,0.17,small
+raw,hue_mean,-0.13,small
+raw,dark_frac,-0.22,small
+raw,bright_frac,-0.12,small
+raw,sharpness,1.59,large

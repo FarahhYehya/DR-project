@@ -1,0 +1,32 @@
+# ---- datasets and caches (download separately, see README "Data") ----
+data/
+dr-data/
+*_cache/
+
+# ---- model weights and exported probability maps (too large for git) ----
+*.pt
+*.pth
+*.ckpt
+B2/runs/*/pred_*/
+
+# ---- large or regenerable outputs ----
+B1/DR_B1_out/duplicate_candidates.csv
+
+# ---- files the notebooks write themselves (%%writefile) ----
+B1/b1_preprocess.py
+
+# ---- zips sent to the team ----
+deliverables/
+*.zip
+
+# ---- Python / Jupyter / environments ----
+__pycache__/
+.ipynb_checkpoints/
+.venv*/
+venv*/
+*.pyc
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+desktop.ini

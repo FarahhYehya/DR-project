@@ -1,0 +1,71 @@
+{
+ "rule": "class weights on probabilities, tuned on validation for macro F1",
+ "tta": "flip4",
+ "log_weights": [
+  0.0,
+  2.3500000000000005,
+  1.4000000000000004,
+  -0.95,
+  1.6000000000000005
+ ],
+ "multipliers": [
+  1.0,
+  10.48556972472758,
+  4.055199966844676,
+  0.38674102345450123,
+  4.953032424395118
+ ],
+ "table": [
+  {
+   "rule": "QWK cut-points (reported FINAL)",
+   "val macro F1": 0.729,
+   "test macro F1": 0.65,
+   "test QWK": 0.87,
+   "test acc": 0.829,
+   "F1 g0": 0.937,
+   "F1 g1": 0.368,
+   "F1 g2": 0.797,
+   "F1 g3": 0.388,
+   "F1 g4": 0.759,
+   "recall g0": 0.973,
+   "recall g1": 0.519,
+   "recall g2": 0.735,
+   "recall g3": 0.38,
+   "recall g4": 0.636
+  },
+  {
+   "rule": "argmax",
+   "val macro F1": 0.711,
+   "test macro F1": 0.706,
+   "test QWK": 0.848,
+   "test acc": 0.84,
+   "F1 g0": 0.916,
+   "F1 g1": 0.47,
+   "F1 g2": 0.788,
+   "F1 g3": 0.491,
+   "F1 g4": 0.867,
+   "recall g0": 0.997,
+   "recall g1": 0.471,
+   "recall g2": 0.692,
+   "recall g3": 0.606,
+   "recall g4": 0.804
+  },
+  {
+   "rule": "class weights for macro F1",
+   "val macro F1": 0.761,
+   "test macro F1": 0.716,
+   "test QWK": 0.892,
+   "test acc": 0.865,
+   "F1 g0": 0.949,
+   "F1 g1": 0.519,
+   "F1 g2": 0.822,
+   "F1 g3": 0.418,
+   "F1 g4": 0.872,
+   "recall g0": 0.986,
+   "recall g1": 0.683,
+   "recall g2": 0.756,
+   "recall g3": 0.324,
+   "recall g4": 0.844
+  }
+ ]
+}

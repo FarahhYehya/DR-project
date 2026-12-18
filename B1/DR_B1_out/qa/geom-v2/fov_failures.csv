@@ -1,0 +1,3 @@
+dataset,photos,fov_fallback,fov_frac_raw_median,fov_frac_proc_median,fallback_%
+DDR,13675,10,0.5156046549479166,0.7803115844726562,0.07
+FGADR,1842,0,0.7633934020996094,0.7647266387939453,0.0

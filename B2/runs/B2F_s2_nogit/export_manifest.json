@@ -1,0 +1,26 @@
+{
+  "variant": "B2F",
+  "seed": 2,
+  "best_step": 4500,
+  "best_val_ap": {
+    "MA": 0.3526155955131208,
+    "HE": 0.6788471796295481,
+    "EX": 0.6490318555775245,
+    "SE": 0.7256631557944229,
+    "mean": 0.6015394466286541
+  },
+  "lesions": [
+    "MA",
+    "HE",
+    "EX",
+    "SE"
+  ],
+  "map_format": "npz, key \"prob\": uint8 [4, H, W] = round(sigmoid * 255); 0 outside the FOV; channel order = lesions",
+  "resolution": 1024,
+  "tta_flips": [
+    "h",
+    "v"
+  ],
+  "ap_definition": "pixel-wise AP per lesion over all images of the split pooled, inside FOV, valid channels only, on the 8-bit maps (thresholds 255..0); ground truth = bits 0-3 of <key>_mask.png in the cache",
+  "note": "TTA maps are for the Final row only, never for the controlled comparison. Test maps are not scored here."
+}

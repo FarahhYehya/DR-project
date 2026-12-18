@@ -1,0 +1,33 @@
+{
+  "chosen_on": "val (plain, no TTA)",
+  "rule": "threshold maximising pixel Dice per lesion; pred = q >= threshold_q",
+  "thresholds": {
+    "MA": {
+      "threshold_q": 178,
+      "threshold": 0.698,
+      "dice": 0.4047640720072259
+    },
+    "HE": {
+      "threshold_q": 202,
+      "threshold": 0.7922,
+      "dice": 0.6450186222754801
+    },
+    "EX": {
+      "threshold_q": 201,
+      "threshold": 0.7882,
+      "dice": 0.6469314133912939
+    },
+    "SE": {
+      "threshold_q": 194,
+      "threshold": 0.7608,
+      "dice": 0.7112168521228327
+    }
+  },
+  "val_AP_plain": {
+    "MA": 0.3293081658606807,
+    "HE": 0.6614849911051162,
+    "EX": 0.6525533066057106,
+    "SE": 0.7413301815645572,
+    "mean": 0.5961691612840162
+  }
+}

@@ -1,0 +1,13 @@
+check,exact_dups(md5),confirmed_near_dups,hash_candidates_rejected,imgs_affected_in_2nd_set
+within DDR_test,37,24,66499,49
+within DDR_val,13,211,8413,98
+DDR_test vs DDR_val,3,27,34692,28
+FGADR vs DDR_test,0,0,8246,0
+FGADR vs DDR_val,0,0,7520,0
+within FGADR,14,57,13853,65
+DDRseg_test vs DDR_test,59,9,891,63
+DDRseg_test vs DDR_val,12,104,541,74
+DDRseg_train vs DDR_test,8,5,2481,12
+DDRseg_train vs DDR_val,99,123,2083,155
+DDRseg_val vs DDR_test,118,9,2139,122
+DDRseg_val vs DDR_val,31,81,678,68

@@ -1,0 +1,4 @@
+dataset,0 No DR,1 Mild,2 Moderate,3 Severe,4 PDR,5 Ungradable
+DDR_test,1880,189,1344,71,275,346
+DDR_val,1253,126,895,47,182,230
+FGADR,101,212,595,647,287,0

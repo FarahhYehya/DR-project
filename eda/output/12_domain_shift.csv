@@ -1,0 +1,11 @@
+vs FGADR,feature,SMD,KS,shift
+DDR_test,mean_R,-0.3,0.247,small
+DDR_test,mean_G,-0.07,0.133,small
+DDR_test,mean_B,-0.14,0.164,small
+DDR_test,brightness,-0.17,0.171,small
+DDR_test,contrast,0.44,0.207,small
+DDR_val,mean_R,-0.54,0.342,moderate
+DDR_val,mean_G,-0.16,0.15,small
+DDR_val,mean_B,-0.15,0.125,small
+DDR_val,brightness,-0.31,0.242,small
+DDR_val,contrast,0.24,0.143,small

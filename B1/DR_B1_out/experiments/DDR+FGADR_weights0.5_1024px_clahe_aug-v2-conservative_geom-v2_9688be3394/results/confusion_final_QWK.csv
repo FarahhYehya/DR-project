@@ -1,0 +1,6 @@
+,pred 0 none,pred 1 mild,pred 2 moderate,pred 3 severe,pred 4 PDR
+true 0 none,1830,48,2,0,0
+true 1 mild,42,98,49,0,0
+true 2 moderate,151,185,988,13,7
+true 3 severe,1,0,39,27,4
+true 4 PDR,4,12,56,28,175

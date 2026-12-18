@@ -63,11 +63,36 @@ B2/                          segmentation baselines
 shared/                      for M1-M4
   M1_split.csv               one split file for grading and segmentation
   decision_rules.py          both B1 decision rules (QWK cut-points, macro-F1 class weights)
+  load_models.py             load the trained B1 / B2 / B2F weights (see "Trained models")
 archive/originals/           the teammates' original notebooks, unchanged
 ```
 
-Not in git (see `.gitignore`): datasets, image caches, model weights (`*.pt`), exported probability maps,
-zips sent to the team.
+Not in git (see `.gitignore`): datasets, image caches, model weights (`*.pt`, they are in the Release, see below),
+exported probability maps, zips sent to the team.
+
+## Trained models (download from Releases)
+
+The weights are too large for the repository itself, so they are attached to the GitHub **Release**
+`baselines-v1` (repository page → *Releases*). Each zip holds the 3 seeds of one final model:
+
+| File | Contents | Size |
+|---|---|---|
+| `B1_weights.zip` | B1 grading, CE loss, seeds 42 / 43 / 44 (EMA weights, best validation epoch) | 130 MB |
+| `B2_weights.zip` | B2 segmentation (DDR masks), seeds 0 / 1 / 2 (best validation step) | 160 MB |
+| `B2F_weights.zip` | B2F segmentation (DDR + FGADR masks), seeds 0 / 1 / 2 | 160 MB |
+
+**Unzip each one in the repository root.** The zips contain the full paths, so every `best.pt` lands in its
+own run folder next to its `config.json`, logs and thresholds. Then:
+
+```python
+from shared.load_models import load_b1, load_b2
+b1, cutpoints = load_b1(seed=42)    # 5 grade logits; final B1 = mean softmax of seeds 42-44 + flip4 TTA
+seg = load_b2("B2F", seed=0)        # 4 lesion logits (MA, HE, EX, SE); thresholds in the run's thresholds_val.json
+```
+
+Inputs must be preprocessed as in training (B1: 1024 px FOV crop + CLAHE + ImageNet normalisation, see the B1
+notebook; B2/B2F: `B2/ddr_preprocess.py`). The B1 coral/reg runs, B2 loss-lock runs and `last.pt` resume
+files are not in the Release (not needed for results; they are on the training laptop).
 
 ## Rules every model follows
 

@@ -1,0 +1,7 @@
+{
+ "fingerprint": "602e38d5a9",
+ "lam": 1.0,
+ "seed": 43,
+ "epochs": 14,
+ "amp": "torch.bfloat16"
+}

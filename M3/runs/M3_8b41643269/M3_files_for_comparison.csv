@@ -1,0 +1,53 @@
+file,content,exists
+experiment.json,all settings + split/cache checksums (fingerprint),True
+overlap_excluded.csv,grading val/test photos left out (overlap with segmentation train),True
+M3_test_3seeds.csv,"per-seed test results (both rules, AP/Dice, learned weights)",True
+M3_summary.json,summary incl. ensemble results,True
+ensemble_preds.npz,"3-seed grading ensemble, val + test",True
+M3_learned_weights.png,learned task weights per epoch,True
+M3_confusion_ensemble.png,confusion matrices,True
+m3_s42/train_log.csv,"per-epoch losses, learned weights, val QWK / AP",True
+m3_s42/best.pt,selected checkpoint (EMA weights),True
+m3_s42/test_results.json,"chosen TTA, cut-points, thresholds, test metrics",True
+m3_s42/preds_val_none.npz,"grading probabilities, val, TTA none (P, y, keys)",True
+m3_s42/preds_val_hflip.npz,"grading probabilities, val, TTA hflip (P, y, keys)",True
+m3_s42/preds_val_flip4.npz,"grading probabilities, val, TTA flip4 (P, y, keys)",True
+m3_s42/preds_test_none.npz,"grading probabilities, test, TTA none (P, y, keys)",True
+m3_s42/preds_test_hflip.npz,"grading probabilities, test, TTA hflip (P, y, keys)",True
+m3_s42/preds_test_flip4.npz,"grading probabilities, test, TTA flip4 (P, y, keys)",True
+m3_s42/seghist_val_none.npz,"per-photo segmentation histograms, val, TTA none (pos, neg, keys)",True
+m3_s42/seghist_val_hflip.npz,"per-photo segmentation histograms, val, TTA hflip (pos, neg, keys)",True
+m3_s42/seghist_val_flip4.npz,"per-photo segmentation histograms, val, TTA flip4 (pos, neg, keys)",True
+m3_s42/seghist_test_none.npz,"per-photo segmentation histograms, test, TTA none (pos, neg, keys)",True
+m3_s42/seghist_test_hflip.npz,"per-photo segmentation histograms, test, TTA hflip (pos, neg, keys)",True
+m3_s42/seghist_test_flip4.npz,"per-photo segmentation histograms, test, TTA flip4 (pos, neg, keys)",True
+m3_s43/train_log.csv,"per-epoch losses, learned weights, val QWK / AP",True
+m3_s43/best.pt,selected checkpoint (EMA weights),True
+m3_s43/test_results.json,"chosen TTA, cut-points, thresholds, test metrics",True
+m3_s43/preds_val_none.npz,"grading probabilities, val, TTA none (P, y, keys)",True
+m3_s43/preds_val_hflip.npz,"grading probabilities, val, TTA hflip (P, y, keys)",True
+m3_s43/preds_val_flip4.npz,"grading probabilities, val, TTA flip4 (P, y, keys)",True
+m3_s43/preds_test_none.npz,"grading probabilities, test, TTA none (P, y, keys)",True
+m3_s43/preds_test_hflip.npz,"grading probabilities, test, TTA hflip (P, y, keys)",True
+m3_s43/preds_test_flip4.npz,"grading probabilities, test, TTA flip4 (P, y, keys)",True
+m3_s43/seghist_val_none.npz,"per-photo segmentation histograms, val, TTA none (pos, neg, keys)",True
+m3_s43/seghist_val_hflip.npz,"per-photo segmentation histograms, val, TTA hflip (pos, neg, keys)",True
+m3_s43/seghist_val_flip4.npz,"per-photo segmentation histograms, val, TTA flip4 (pos, neg, keys)",True
+m3_s43/seghist_test_none.npz,"per-photo segmentation histograms, test, TTA none (pos, neg, keys)",True
+m3_s43/seghist_test_hflip.npz,"per-photo segmentation histograms, test, TTA hflip (pos, neg, keys)",True
+m3_s43/seghist_test_flip4.npz,"per-photo segmentation histograms, test, TTA flip4 (pos, neg, keys)",True
+m3_s44/train_log.csv,"per-epoch losses, learned weights, val QWK / AP",True
+m3_s44/best.pt,selected checkpoint (EMA weights),True
+m3_s44/test_results.json,"chosen TTA, cut-points, thresholds, test metrics",True
+m3_s44/preds_val_none.npz,"grading probabilities, val, TTA none (P, y, keys)",True
+m3_s44/preds_val_hflip.npz,"grading probabilities, val, TTA hflip (P, y, keys)",True
+m3_s44/preds_val_flip4.npz,"grading probabilities, val, TTA flip4 (P, y, keys)",True
+m3_s44/preds_test_none.npz,"grading probabilities, test, TTA none (P, y, keys)",True
+m3_s44/preds_test_hflip.npz,"grading probabilities, test, TTA hflip (P, y, keys)",True
+m3_s44/preds_test_flip4.npz,"grading probabilities, test, TTA flip4 (P, y, keys)",True
+m3_s44/seghist_val_none.npz,"per-photo segmentation histograms, val, TTA none (pos, neg, keys)",True
+m3_s44/seghist_val_hflip.npz,"per-photo segmentation histograms, val, TTA hflip (pos, neg, keys)",True
+m3_s44/seghist_val_flip4.npz,"per-photo segmentation histograms, val, TTA flip4 (pos, neg, keys)",True
+m3_s44/seghist_test_none.npz,"per-photo segmentation histograms, test, TTA none (pos, neg, keys)",True
+m3_s44/seghist_test_hflip.npz,"per-photo segmentation histograms, test, TTA hflip (pos, neg, keys)",True
+m3_s44/seghist_test_flip4.npz,"per-photo segmentation histograms, test, TTA flip4 (pos, neg, keys)",True

@@ -1,0 +1,526 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\newcommand{\ci}[2]{\,{\scriptsize[#1,\,#2]}}
+
+\begin{document}
+
+\title{Does One Shared Encoder Help? A Controlled Study of Multi-Task Diabetic Retinopathy Grading and Lesion Segmentation}
+
+\author{\IEEEauthorblockN{Ali Gad, Karim El-Sayed, Youssef Samy, Farah Yehia}
+\IEEEauthorblockA{Systems \& Biomedical Engineering Department, Cairo University\\
+Neural and Deep Learning Models, Fall 2026 --- Instructor: Dr.\ Inas A.\ Yassine\\
+Phase III: Final Design, Implementation, and Results}}
+
+\maketitle
+
+\begin{abstract}
+Diabetic retinopathy (DR) screening needs both a severity grade and evidence of \emph{where} the lesions are.
+We ask whether learning DR grading (0--4) and segmentation of four lesions (microaneurysms, haemorrhages, hard and soft
+exudates) with one shared EfficientNet-B3 encoder improves either task over single-task networks trained under
+identical conditions. We build a ladder of models on DDR and FGADR: a grading baseline (B1), segmentation baselines (B2,
+B2F), a joint model with a tuned loss weight (M1), learned uncertainty weighting (M2) and lesion statistics fed to the
+grading head (M3). All models share one split, one 1024\,px preprocessing pipeline, three seeds, and validation-only model
+selection; differences are tested with a paired bootstrap. Joint training significantly improved grading
+(ensemble QWK 0.896 vs.\ 0.870, 95\% CI of the gain $[+0.016, +0.034]$) but lowered segmentation (mean AP 0.349 vs.\ 0.407),
+i.e.\ negative transfer for the rare lesions. Learned weighting matched a tuned weight without a search (effective
+$\lambda\approx0.6$), and lesion statistics did not help grading. The final model (M2, 3-seed ensemble with flip
+test-time augmentation) reaches QWK 0.895 and macro-F1 0.724 on the DDR test set. On the external IDRiD test set its
+lesion segmentation transfers well (mean AP 0.58), while its grade cut-points do not (QWK 0.51, specificity 0.21),
+a calibration shift that we analyse.
+\end{abstract}
+
+\begin{IEEEkeywords}
+diabetic retinopathy, multi-task learning, lesion segmentation, uncertainty weighting, domain shift, U-Net
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+DR is a leading cause of preventable vision loss in working-age adults. The IDF Diabetes Atlas counts 589 million adults
+with diabetes in 2025 \cite{idf}; about 103 million adults had DR in 2020 \cite{teo}. In Egypt, 22.4\% of adults have
+diabetes \cite{idf}, DR was found in 32.5\% of screened diabetic patients in Alexandria \cite{elmassry}, and 85.3\% of
+participants aged 50+ in Sohag had never had an eye examination \cite{sohag}. Grading by ophthalmologists is the
+bottleneck. Deep CNNs can grade referable DR at screening accuracy \cite{gulshan}, and FDA-cleared systems
+(LumineticsCore, EyeArt, AEYE-DS) already make autonomous referral decisions \cite{digdiag,aeye}, but they report a grade
+without lesion-level evidence. A model that outputs both a grade and lesion maps could support triage review and grader
+training.
+
+Our research question, unchanged since Phase~I, is: \emph{does joint DR grading and lesion segmentation on one shared
+pretrained encoder improve performance over single-task CNNs?} Phase~II stated three hypotheses:
+\textbf{H1}: joint training improves Dice and AP on the rare lesions (MA, SE) over a segmentation-only network, because
+thousands of graded photos shape the shared features;
+\textbf{H2}: lesion statistics fed to the grading head improve QWK and moderate/severe recall;
+\textbf{H3}: joint training may instead cause negative transfer, which we report if it occurs.
+
+\textbf{Contributions.} (i) A controlled ladder (B1, B2, B2F, M1, M2, M3, Final) in which each model differs from the
+previous one by a single change, with identical backbone, resolution, split, seeds, and selection rules. (ii) Leakage
+control between the grading and segmentation subsets of DDR, which share photos. (iii) Paired-bootstrap tests for every
+comparison. (iv) An external test on IDRiD that separates segmentation transfer from grading calibration. We do not claim
+a new state of the art; our contribution is an honest, reproducible answer to the question above, including the
+negative results.
+
+%=====================================================================
+\section{Related Work}
+\textbf{Grading.} Gulshan \emph{et al.}\ showed screening-grade referable-DR detection with a CNN \cite{gulshan}.
+DDR \cite{ddr} provides 13,673 graded photos and 757 lesion-annotated photos and reports that standard segmentation
+networks perform poorly on its lesions. Grades are ordinal; rank-consistent ordinal regression (CORAL) \cite{coral} is
+one way to respect the order.
+
+\textbf{Joint grading and segmentation.} Foo \emph{et al.}\ add a classification branch to a U-Net and generate
+pseudo-masks where ground truth is missing \cite{foo}. Wang \emph{et al.}\ use segmentation and super-resolution as
+auxiliary tasks for grading on DDR \cite{wangmt}. Lesion-Net uses lesion maps as side-attention for grading
+\cite{lesionnet}, and LANet shares modules between segmentation and screening on DDR, IDRiD and FGADR \cite{lanet}.
+These works use different data setups and, to our knowledge, none compares against single-task baselines with an
+identical backbone, resolution and multi-seed statistics, which is the gap we target.
+
+\textbf{Multi-task optimisation.} Kendall \emph{et al.}\ weight task losses by learned homoscedastic uncertainty
+\cite{kendall}, which we use in M2. Mean-teacher consistency \cite{meanteacher} is a standard way to use unlabelled
+images (our planned M4). RETFound \cite{retfound} is a strong retinal foundation model, but its ViT design around 224\,px
+inputs is too coarse for few-pixel microaneurysms on our GPU budget, so we keep a CNN encoder \cite{effnet,unet}.
+
+%=====================================================================
+\section{Data}
+\subsection{Datasets}
+\textbf{DDR} \cite{ddr,ddrkaggle}: graded photos (grades 0--4 plus ungradable) with official train/validation/test
+splits, and 757 photos with pixel masks for MA, HE, EX and SE (383/149/225). \textbf{FGADR} \cite{fgadr}: 1,842 photos
+with grades and lesion masks, used \emph{for training only}. \textbf{IDRiD} \cite{idrid}: 4288$\times$2848 photos from an
+Indian clinic, used \emph{only as an external test set}: the official grading test part (103 photos) and segmentation
+test part (27 photos). Ungradable DDR photos are excluded from the grading loss and from evaluation. Table~\ref{tab:data}
+gives the final cohorts and Fig.~\ref{fig:data} their composition.
+
+\begin{table}[t]
+\centering
+\caption{Cohorts used (photos). Grading val/test for M1--M3 and the Final model exclude 110 photos that are also
+segmentation-training photos (Sec.~\ref{sec:leak}); B1 is re-scored on the same photos.}
+\label{tab:data}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & Train & Validation & Test \\
+\midrule
+Grading, DDR & 6,081 & 2,487 $\to$ 2,385 & 3,759 $\to$ 3,751 \\
+Grading, FGADR & 1,842 & -- & -- \\
+Segmentation, DDR & 383 & 149 & 225 \\
+Segmentation, FGADR & 1,842 & -- & -- \\
+Grade-0 negatives (all-zero masks) & 3,111 & -- & -- \\
+\midrule
+IDRiD (external, never trained on) & -- & -- & 103 graded / 27 masked \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_data.pdf}
+\caption{(a) Grade distribution of the grading split: validation and test are dominated by grades 0 and 2, and severe
+NPDR (grade 3) is under 2\% (47 and 71 photos); FGADR raises its share in training. (b) Share of masked photos that
+contain each lesion. Lesions are also tiny: inside the field of view, MA cover 0.035\% of DDR pixels and SE 0.094\%.
+The DDR test set has far fewer SE cases (18.7\%) than validation (57.7\%), which partly explains the lower test AP.}
+\label{fig:data}
+\end{figure*}
+
+\subsection{Exploratory analysis and leakage control}\label{sec:leak}
+Our EDA found two leakage sources. \textbf{Near-duplicates}: photos were matched with perceptual hashes (pHash $\le 8$
+and dHash $\le 10$) and confirmed by vessel-pattern correlation $\ge 0.90$; e.g.\ 3 exact and 27 confirmed
+near-duplicate pairs link DDR validation and test, and 211 near-duplicate pairs exist inside validation. Duplicate
+clusters are kept in one split (\texttt{M1\_split.csv}, shared by every model). \textbf{Grading/segmentation overlap}:
+108 DDR segmentation-training photos are the same files as 102 grading-validation and 8 grading-test photos. A shared
+encoder trained on their masks would have seen held-out grading photos, so these 110 photos are removed from grading
+evaluation of all joint models, and B1 is re-scored on exactly the same 2,385/3,751 photos.
+
+%=====================================================================
+\section{Methods}
+\subsection{Preprocessing}
+Every photo goes through one pipeline (Fig.~\ref{fig:prep}): the circular field of view (FOV) is found, cropped and
+resized to 1024\,px (area interpolation), the outside is set to black, and masks are resampled with the same geometry
+(a lesion pixel is kept if it covers $\ge 25\%$ of the target pixel, which preserves small MA). Contrast is enhanced
+with CLAHE \cite{clahe} on the L channel of LAB (clip 2.0, 8$\times$8 tiles), then ImageNet normalisation is applied
+inside the FOV. One working scale means grading (full 1024\,px image) and segmentation (512$\times$512 crops of the same
+image) see lesions at the same pixel size. IDRiD photos go through exactly the same code.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_preprocess.png}
+\caption{Preprocessing on an IDRiD test photo: (a) raw, (b) FOV crop and resize to 1024\,px, (c) CLAHE, (d) ground-truth
+lesion masks after the same geometric transform.}
+\label{fig:prep}
+\end{figure*}
+
+\subsection{Architecture}
+All models use a U-Net \cite{unet} with an ImageNet-pretrained EfficientNet-B3 encoder \cite{effnet,smp}
+(Fig.~\ref{fig:arch}). The grading head sits on the encoder's pretrained 1536-channel conv head: global average and
+global max pooling are concatenated (3,072 features), followed by dropout 0.3 and a linear layer to 5 logits. The
+decoder uses skip connections from encoder stages 1--4 and outputs four sigmoid lesion maps. Because the network is
+fully convolutional, segmentation is trained on crops but runs on the full 1024\,px image at inference.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_arch.pdf}
+\caption{Multi-task network. B1 uses only the encoder and grading head, B2/B2F only the encoder and decoder. M3 adds 16
+detached lesion statistics (dashed arrow) to the grading head input.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Model ladder}
+Table~\ref{tab:ladder} lists the models; each row changes one thing.
+
+\textbf{B1 (grading baseline).} Three grading losses were compared on validation (seed 42): class-weighted
+cross-entropy (val QWK 0.934 with tuned cut-points), CORAL \cite{coral} (0.934) and Smooth-L1 regression (0.921).
+Cross-entropy won and was frozen for all later models. Class weights use inverse frequency to the power 0.5; we never
+combine a weighted loss with a balanced sampler.
+
+\textbf{B2 / B2F (segmentation baselines).} Masked per-class BCE with positive weights ($\min(30,\sqrt{n_{neg}/n_{pos}})$)
+plus soft Dice; BCE+Dice was preferred to Focal Tversky \cite{focaltversky} on validation (mean AP within 0.01, higher
+MA+SE AP). Crops are 512$\times$512, half centred on a lesion pixel; 25\% are grade-0 photos with all-zero targets at
+loss weight 0.1. B2 uses DDR masks; B2F adds FGADR masks (half of the crops) and trains on 48,000 crops in total.
+A lesion channel is penalised only where its mask exists; missing masks are never treated as background.
+
+\textbf{M1 (joint, fixed weight).} $L = L_{grade} + \lambda L_{seg}$, each step combining a grading batch
+(4 photos $\times$ 4 accumulation) and a segmentation batch, with the same 48,000-crop budget and crop sampling as B2F.
+$\lambda\in\{0.5, 1.0\}$ was searched on seed 42 and chosen by the validation score $S=\text{QWK}_{tuned}+\text{mAP}$:
+$\lambda=0.5$ gave $S=1.433$, $\lambda=1.0$ gave $1.475$, so $\lambda=1.0$.
+
+\textbf{M2 (learned weighting).} Following Kendall \emph{et al.}\ \cite{kendall},
+\begin{equation}
+L=\sum_{t\in\{g,s\}} \left(e^{-s_t}L_t+\tfrac{1}{2}s_t\right),\qquad s_t=\log\sigma_t^2 \text{ learned,}
+\end{equation}
+with $s_t$ initialised to 0, its own learning rate (10$^{-3}$), no weight decay and no gradient clipping. The effective
+weight is $\lambda_{eff}=e^{-s_s}/e^{-s_g}$. No $\lambda$ search is needed.
+
+\textbf{M3 (lesion-guided grading).} M2 plus 16 lesion statistics: for each lesion map, the log area fraction above 0.5,
+the maximum probability, the mean of the top-1000 probabilities, and the log number of connected components. They are
+computed by running the decoder on the full 1024\,px grading image without gradient (stop-gradient), so the grading
+loss cannot reshape the masks (verified by a built-in zero-gradient check), and concatenated to the pooled features
+(3,072 $\to$ 3,088).
+
+\textbf{Final.} The model chosen on validation, as a 3-seed ensemble with flip test-time augmentation (TTA).
+
+\begin{table}[t]
+\centering
+\caption{Experimental ladder (one backbone, one split, seeds 42/43/44; B2/B2F seeds 0/1/2).}
+\label{tab:ladder}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ID & Model & Purpose \\
+\midrule
+B1 & encoder + grading head & grading baseline; picks the loss \\
+B2 & encoder + U-Net, DDR masks & segmentation baseline \\
+B2F & B2 + FGADR masks & segmentation baseline (main) \\
+M1 & joint, $L_g+\lambda L_s$, $\lambda$ tuned & tests H1/H3 \\
+M2 & M1 + uncertainty weighting & isolates loss balancing \\
+M3 & M2 + 16 detached lesion statistics & tests H2 \\
+M4$^*$ & M3 + mean-teacher pseudo-masks & not run (future work) \\
+Final & best on val.\ + flip TTA + 3 seeds & DDR test, IDRiD \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Training}
+AdamW \cite{adamw} (weight decay 0.01) with linear warm-up and cosine decay; learning rates 2$\times$10$^{-4}$
+(encoder), 10$^{-3}$ (grading head, as B1) and 3$\times$10$^{-4}$ (decoder, as B2F). Joint models train 14 epochs:
+2 with the encoder frozen (so an untrained decoder does not send noisy gradients into it) and 12 with the encoder
+training, early-stopping patience 4. Augmentation (training only): flips, small rotations, brightness/contrast. Mixed
+precision (bfloat16), channels-last memory layout (29\% faster), EMA of the weights (0.998), gradient clipping at 1.0.
+Training ran on an RTX 5070 Ti laptop GPU (12\,GB; M1, $\approx$6.5\,min/epoch) and on the university cluster (M2, M3).
+Every run folder is named by a fingerprint of all settings, the code version and the data files, so no experiment can
+reuse another's checkpoints, caches or results.
+
+\subsection{Decisions and evaluation}
+All choices (loss, $\lambda$, checkpoint, TTA among none/h-flip/4 flips, decision rule, thresholds) are made on
+validation; the DDR test set is scored once. The best checkpoint maximises $S$. Grading probabilities are turned into
+grades by two rules tuned on validation: \emph{QWK cut-points} on the expected grade $\sum_k k\,p_k$, and
+\emph{macro-F1 class weights} multiplied onto the probabilities before argmax. Grading metrics: quadratic weighted
+kappa (QWK) \cite{cohen}, macro-F1, accuracy, per-grade recall, and referable DR (grade $\ge 2$) sensitivity,
+specificity and AUC. Segmentation: pixel average precision (AP), pooled over all photos inside the FOV (more informative
+than Dice for tiny lesions), and Dice at thresholds chosen on validation. Models are compared on the same photos with a
+paired bootstrap (2,000 resamples for grading, 1,000 for segmentation; 95\% CIs) \cite{efron}.
+
+%=====================================================================
+\section{Results}
+\subsection{Grading on DDR}
+Table~\ref{tab:grading} shows that every joint model grades better than B1 under the QWK rule. For the ensembles,
+M1 $-$ B1 is $+0.026$ QWK with 95\% CI $[+0.016, +0.034]$, a significant gain. Under the macro-F1 rule, the joint
+models are close to B1 (0.714--0.724 vs.\ 0.721). The weak class is grade 3 (severe NPDR, 67 test photos), which is
+mostly predicted as grade 2 (Fig.~\ref{fig:cm}); M1 lost grade-3 recall (0.36 vs.\ 0.46), M2 recovered it (0.45).
+
+\begin{table*}[t]
+\centering
+\caption{Grading on the DDR test set (3,751 photos, identical for all rows). Per seed: mean $\pm$ std over 3 seeds,
+no TTA. Ensemble: 3 seeds with the TTA chosen on validation. Rules are tuned on validation. Best per column in bold.}
+\label{tab:grading}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Per seed} & \multicolumn{2}{c}{Ensemble, QWK rule} & \multicolumn{3}{c}{Ensemble, macro-F1 rule} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-8}
+Model & QWK (QWK rule) & Macro-F1 (F1 rule) & QWK & Macro-F1 & QWK & Macro-F1 & Grade-3 recall \\
+\midrule
+B1 & 0.870 $\pm$ 0.007 & 0.694 $\pm$ 0.015 & 0.870 & \textbf{0.648} & 0.878 & 0.721 & \textbf{0.46} \\
+M1 ($\lambda$ = 1.0) & \textbf{0.889 $\pm$ 0.010} & \textbf{0.705 $\pm$ 0.017} & \textbf{0.896} & 0.616 & 0.887 & 0.714 & 0.36 \\
+M2 (learned weights) & 0.886 $\pm$ 0.003 & 0.703 $\pm$ 0.012 & 0.892 & 0.634 & \textbf{0.895} & \textbf{0.724} & 0.45 \\
+M3 (+ lesion statistics) & 0.888 $\pm$ 0.004 & 0.703 $\pm$ 0.016 & 0.886 & 0.590 & 0.884 & 0.717 & 0.36 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Segmentation on DDR}
+Joint training lowered segmentation (Fig.~\ref{fig:segap}, Table~\ref{tab:seg}). Per-seed mean AP falls from 0.407
+(B2F) to 0.349 (M1); the drop is largest for SE ($-0.11$) and EX ($-0.08$), and MA, the class H1 targeted, is also lower
+(0.13 vs.\ 0.16). On validation the gap is the same (mean AP 0.544 vs.\ 0.601), so it is not a test-set artefact.
+In M1's $\lambda$ search, $\lambda=1.0$ raised validation mean AP from 0.498 to 0.543 at almost unchanged QWK (0.932
+vs.\ 0.935): more weight on segmentation helped segmentation without hurting grading.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_seg_ap.pdf}
+\caption{Segmentation AP on the DDR test set (225 photos), mean $\pm$ std over 3 seeds, no TTA. The segmentation-only
+baseline B2F is best on every lesion.}
+\label{fig:segap}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Segmentation AP, DDR test (per seed, no TTA) and validation mean AP.}
+\label{tab:seg}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model & MA & HE & EX & SE & Mean & Val mean \\
+\midrule
+B2 & \textbf{0.167} & 0.385 & 0.595 & \textbf{0.391} & 0.384 & \textbf{0.604} \\
+B2F & 0.157 & \textbf{0.482} & \textbf{0.605} & 0.385 & \textbf{0.407} & 0.601 \\
+M1 & 0.132 & 0.464 & 0.521 & 0.280 & 0.349 & 0.544 \\
+M2 & 0.130 & 0.458 & 0.524 & 0.290 & 0.350 & 0.549 \\
+M3 & 0.131 & 0.455 & 0.524 & 0.262 & 0.343 & 0.548 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Learned weighting (M2) and lesion statistics (M3)}
+Fig.~\ref{fig:curves} shows that M1, M2 and M3 learn almost identically. M2's learned weighting first raises the
+segmentation weight (frozen phase) and then settles at $\lambda_{eff}=0.60$ in all three seeds (M3: 0.59).
+Table~\ref{tab:boot} gives the paired tests. \textbf{M2 vs.\ M1}: no difference is significant on any metric, so
+uncertainty weighting replaces the $\lambda$ search at no cost but brings no gain. \textbf{M3 vs.\ M2}: M3 is not better
+on any metric and slightly worse on several (macro-F1 under the QWK rule $-0.043$, grade-3 recall $-0.09$); with this
+many comparisons some of these small differences may be chance, but none supports H2.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_curves.pdf}
+\caption{Validation curves, mean over 3 seeds (band: min--max). Grey: frozen-encoder epochs. (a) QWK with tuned
+cut-points, (b) mean AP, (c) effective loss weight learned by M2/M3 vs.\ M1's fixed $\lambda$.}
+\label{fig:curves}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Paired bootstrap on the same test photos: difference and 95\% CI (ensembles; seg.\ per seed, no TTA).
+Intervals excluding 0 in bold.}
+\label{tab:boot}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llc@{}}
+\toprule
+Comparison & Metric & Difference \ci{CI low}{CI high} \\
+\midrule
+M1 $-$ B1 & QWK, QWK rule & \textbf{+0.026}\ci{+0.016}{+0.034} \\
+\midrule
+\multirow{4}{*}{M2 $-$ M1} & QWK, QWK rule & $-$0.003\ci{$-$0.011}{+0.004} \\
+ & Macro-F1, F1 rule & +0.010\ci{$-$0.008}{+0.028} \\
+ & QWK, F1 rule & +0.007\ci{$-$0.002}{+0.017} \\
+ & Seg.\ mean AP & +0.001\ci{$-$0.004}{+0.006} \\
+\midrule
+\multirow{5}{*}{M3 $-$ M2} & QWK, QWK rule & $-$0.006\ci{$-$0.012}{+0.001} \\
+ & Macro-F1, QWK rule & \textbf{$-$0.043}\ci{$-$0.066}{$-$0.022} \\
+ & QWK, F1 rule & \textbf{$-$0.011}\ci{$-$0.020}{$-$0.002} \\
+ & Grade-3 recall, F1 rule & \textbf{$-$0.09}\ci{$-$0.18}{$-$0.01} \\
+ & Seg.\ mean AP & \textbf{$-$0.007}\ci{$-$0.013}{$-$0.002} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Final model: DDR test and IDRiD}
+\textbf{Selection.} By the validation score $S$, M2 (1.486) and M3 (1.485) tie and M1 is lower (1.479); ties go to the
+simpler model, so M2 is the final model. Test results were not used. All Final choices were fixed on DDR validation
+before scoring: grading TTA (4 flips) and both rules from the validation ensemble, segmentation TTA (4 flips, val mean
+AP 0.580 vs.\ 0.569 without TTA) and Dice thresholds.
+
+\textbf{DDR test} (Table~\ref{tab:final}). The Final model reaches QWK 0.895 and macro-F1 0.724 with the F1 rule,
+referable sensitivity 0.849 at specificity 0.968, and AUC 0.975. Ensembling and TTA raise its segmentation mean AP from
+0.350 to 0.377; the B2F final row (also 3 seeds + TTA) is 0.440.
+
+\textbf{IDRiD} (external). Segmentation transfers well: mean AP 0.581, higher than on DDR (EX 0.80, SE 0.64), probably
+because IDRiD masks are finer and cleaner. Grading does not: QWK falls to 0.51 and specificity to 0.21. The confusion
+matrix (Fig.~\ref{fig:cm}) shows why: 26 of 34 healthy eyes are called grade 2, while almost no diseased eye is missed
+(sensitivity 1.00). The ranking is preserved (referable AUC 0.867) and the expected grade still rises with the true
+grade (Fig.~\ref{fig:shift}), but all predictions are shifted upwards and compressed. This is a calibration shift
+between sites (camera, illumination, resolution, grader conventions), not random failure: the DDR-tuned cut-points do
+not fit IDRiD. Re-tuning them on IDRiD would be test-set tuning, so we report the shifted result.
+
+\begin{table}[t]
+\centering
+\caption{Final model (M2, 3 seeds + 4-flip TTA; all choices from DDR validation). 95\% bootstrap CIs.}
+\label{tab:final}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & DDR test & IDRiD test \\
+\midrule
+Photos (graded / masked) & 3,751 / 225 & 103 / 27 \\
+QWK, QWK rule & 0.892\ci{0.880}{0.903} & 0.477\ci{0.344}{0.589} \\
+QWK, F1 rule & 0.895\ci{0.881}{0.907} & 0.509\ci{0.379}{0.621} \\
+Macro-F1, F1 rule & 0.724\ci{0.697}{0.749} & 0.407\ci{0.312}{0.483} \\
+Accuracy, F1 rule & 0.870 & 0.495 \\
+Referable sens.\ / spec. & 0.849 / 0.968 & 1.000 / 0.205 \\
+Referable AUC & 0.975 & 0.867 \\
+\midrule
+Seg.\ AP MA / HE & 0.144 / 0.487 & 0.314 / 0.569 \\
+Seg.\ AP EX / SE & 0.546 / 0.330 & 0.798 / 0.642 \\
+Seg.\ mean AP & 0.377\ci{0.335}{0.419} & 0.581\ci{0.513}{0.621} \\
+Seg.\ mean Dice & 0.409 & 0.557 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_confusion.pdf}
+\caption{Confusion matrices with the macro-F1 rule (counts and row percentages). Left/middle: B1 and the Final model on
+the same 3,751 DDR test photos; the main errors are grade 3 predicted as 2 and grade 2 predicted as 0/1. Right: Final
+model on IDRiD, where most healthy eyes are over-graded to grade 2.}
+\label{fig:cm}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_idrid_shift.pdf}
+\caption{Expected grade of the Final model by true grade. On DDR it follows the true grade; on IDRiD (mean 1.46, 2.04,
+2.19, 2.80, 3.23 for grades 0--4) the order is kept but predictions are shifted up and compressed.}
+\label{fig:shift}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_qualitative.jpg}
+\caption{Final-model lesion maps at the validation-chosen Dice thresholds. Rows 1--2: DDR test photos with the most
+annotated lesion types; row 3: IDRiD test photo. Photos were picked from ground truth only, before viewing predictions.
+EX and HE are found well; on IDRiD the model adds small false-positive HE.}
+\label{fig:qual}
+\end{figure}
+
+%=====================================================================
+\section{Discussion}
+Table~\ref{tab:hyp} summarises the hypotheses.
+
+\begin{table}[t]
+\centering
+\caption{Hypotheses and verdicts.}
+\label{tab:hyp}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{2.35cm}p{3.6cm}p{1.6cm}@{}}
+\toprule
+Hypothesis & Evidence & Verdict \\
+\midrule
+H1: sharing helps rare-lesion seg. & MA 0.13 vs.\ 0.16, SE 0.28 vs.\ 0.39 (M1 vs.\ B2F) & not supported \\
+H3: negative transfer & seg.\ mean AP $-0.06$ on test and val. & shown (seg.) \\
+Sharing helps grading & QWK +0.026 \ci{+0.016}{+0.034} & supported \\
+Learned weights replace $\lambda$ search & M2 = M1, $\lambda_{eff}\approx0.6$ & yes, no gain \\
+H2: lesion statistics help grading & M3 $\le$ M2 on all metrics & not supported \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Why segmentation suffers.} Grading supplies most of the gradient to the shared encoder (16 full 1024\,px
+photos per step against about 7 crops), so the encoder drifts towards whole-image grading features and fine lesion
+detail fades. Validation MA AP of M1 ($\lambda=0.5$) peaked at epoch 6 and then fell while QWK kept rising, which fits
+this explanation. The joint models also inherit B1's regularisation (encoder LR 2$\times$10$^{-4}$, weight decay 0.01)
+rather than B2F's (3$\times$10$^{-4}$, 10$^{-4}$). These are explanations consistent with the data, not proven causes.
+
+\textbf{Why grading improves.} Lesion masks act as dense, localised supervision that teaches the encoder where DR
+evidence lies; the gain appears with both fixed and learned weights and across seeds.
+
+\textbf{Why M3 did not help.} The statistics come from the model's own lesion maps, which are weak for MA (AP 0.13);
+the pooled encoder features already encode much of the same information; and 16 inputs next to 3,072 features receive
+little weight. Lesion-Net \cite{lesionnet} reports gains with denser in-house masks and attention, which suggests the
+mechanism needs better lesion maps than ours.
+
+\textbf{Domain shift.} The IDRiD result shows that a single DDR-calibrated threshold is the weak link, not the lesion
+detector: segmentation and ranking (AUC) transfer, cut-points do not. For deployment in a new clinic, e.g.\ in Egypt,
+a small locally labelled calibration set would be needed before use.
+
+%=====================================================================
+\section{Challenges and Limitations}
+\textbf{Engineering.} The team's first joint notebook had empty segmentation pools, mismatched FGADR keys, an outdated
+library API, its own preprocessing and three times B2F's crop budget; it was rebuilt to reuse B2's cache and budget.
+Python 3.14 data loaders required the \texttt{fork} start method, and training was split between a laptop GPU and the
+cluster, which required fingerprinted, resumable runs and a check that both machines produce identical predictions
+(maximum probability difference $\le 0.008$ on 48 validation photos per seed).
+
+\textbf{Limitations.} (i) One backbone, one resolution and one training recipe; $\lambda>1$, B2F's learning rates for
+the encoder and a higher-resolution decoder were not tried, so ``joint training did not help segmentation'' holds for
+this setup only. (ii) Grade 3 has only 67--71 test photos, so its recall is noisy. (iii) DDR test masks have fewer SE
+cases than validation, so test AP is much lower than validation AP for every model. (iv) The IDRiD test parts are small
+(103/27 photos), which gives wide CIs. (v) M4 was not run because of the time budget. (vi) This is a research
+prototype, not a medical device.
+
+%=====================================================================
+\section{Future Work}
+\textbf{M4: semi-supervised segmentation.} Only 5.5\% of DDR photos have masks. M4 would add a mean-teacher
+\cite{meanteacher} on the $\sim$8,000 unmasked graded photos: an EMA teacher produces lesion maps on weakly augmented
+photos, and the student is trained to match them on strongly augmented ones, with a confidence mask and a consistency
+weight ramped up over training. This directly attacks the negative transfer we found, because the segmentation task
+would receive gradient from as many full photos as grading. We estimate its cost at about 5--6.5\,h of cluster time.
+\textbf{Other directions:} balance the per-step gradient between tasks (e.g.\ gradient normalisation or more crops per
+step); use segmentation-specific learning rates for the encoder; recalibrate grading for a new site with a small labelled
+set or test-time domain adaptation; ordinal heads (CORAL) with the multi-task encoder; and a retinal foundation encoder
+at higher resolution.
+
+%=====================================================================
+\section{Conclusion}
+In a controlled comparison with identical data, backbone, resolution and selection rules, a shared encoder improved DR
+grading significantly (QWK $+0.026$) but reduced lesion segmentation (mean AP $-0.06$), so joint training helped one
+task at the cost of the other. Learned uncertainty weighting matched a tuned loss weight without a search, and
+detached lesion statistics did not improve grading. The final model reaches QWK 0.895 and macro-F1 0.724 on DDR; on
+IDRiD its lesion maps transfer well, while its grade cut-points need recalibration.
+All code, splits, fingerprinted results and decision rules are in the project repository.
+
+%=====================================================================
+\begin{thebibliography}{99}
+\bibitem{idf} International Diabetes Federation, \emph{IDF Diabetes Atlas}, 11th ed., 2025.
+\bibitem{teo} Z.~L. Teo \emph{et al.}, ``Global prevalence of diabetic retinopathy and projection of burden through 2045,'' \emph{Ophthalmology}, vol.~128, no.~11, pp.~1580--1591, 2021.
+\bibitem{elmassry} A.~Elmassry \emph{et al.}, ``Prevalence of diabetic retinopathy in patients with diabetes in Alexandria and North-West Delta, Egypt,'' \emph{Int. Ophthalmol.}, vol.~43, pp.~2883--2895, 2023.
+\bibitem{sohag} H.~AlSawahli \emph{et al.}, ``Prevalence survey of diabetes and diabetic retinopathy in Sohag, Egypt,'' \emph{BMJ Open}, 2021.
+\bibitem{gulshan} V.~Gulshan \emph{et al.}, ``Development and validation of a deep learning algorithm for detection of diabetic retinopathy in retinal fundus photographs,'' \emph{JAMA}, vol.~316, no.~22, pp.~2402--2410, 2016.
+\bibitem{digdiag} Digital Diagnostics, ``LumineticsCore,'' \url{https://digitaldiagnostics.com}.
+\bibitem{aeye} MobiHealthNews, ``AEYE Health receives FDA 510(k) clearance,'' 2022; Healio, ``FDA clears fully autonomous AI for portable DR screening,'' Apr.~2024.
+\bibitem{ddr} T.~Li, Y.~Gao, K.~Wang, S.~Guo, H.~Liu, and H.~Kang, ``Diagnostic assessment of deep learning algorithms for diabetic retinopathy screening,'' \emph{Inf. Sci.}, vol.~501, pp.~511--522, 2019.
+\bibitem{ddrkaggle} DDR dataset on Kaggle, \url{https://www.kaggle.com/datasets/mariaherrerot/ddrdataset}.
+\bibitem{coral} W.~Cao, V.~Mirjalili, and S.~Raschka, ``Rank consistent ordinal regression for neural networks with application to age estimation,'' \emph{Pattern Recognit. Lett.}, vol.~140, pp.~325--331, 2020.
+\bibitem{foo} A.~Foo, W.~Hsu, M.~L. Lee, G.~Lim, and T.~Y. Wong, ``Multi-task learning for diabetic retinopathy grading and lesion segmentation,'' in \emph{Proc. AAAI}, vol.~34, no.~8, 2020.
+\bibitem{wangmt} X.~Wang \emph{et al.}, ``Deep multi-task learning for diabetic retinopathy grading in fundus images,'' in \emph{Proc. AAAI}, 2021.
+\bibitem{lesionnet} Q.~Wei \emph{et al.}, ``Learn to segment retinal lesions and beyond,'' in \emph{Proc. ICPR}, 2020, arXiv:1912.11619.
+\bibitem{lanet} X.~Xia, K.~Zhan, Y.~Fang, W.~Jiang, and F.~Shen, ``Lesion-aware network for diabetic retinopathy diagnosis,'' arXiv:2408.07264, 2024.
+\bibitem{kendall} A.~Kendall, Y.~Gal, and R.~Cipolla, ``Multi-task learning using uncertainty to weigh losses for scene geometry and semantics,'' in \emph{Proc. CVPR}, 2018, pp.~7482--7491.
+\bibitem{meanteacher} A.~Tarvainen and H.~Valpola, ``Mean teachers are better role models,'' in \emph{Proc. NeurIPS}, 2017.
+\bibitem{retfound} Y.~Zhou \emph{et al.}, ``A foundation model for generalizable disease detection from retinal images,'' \emph{Nature}, vol.~622, pp.~156--163, 2023.
+\bibitem{effnet} M.~Tan and Q.~V. Le, ``EfficientNet: Rethinking model scaling for convolutional neural networks,'' in \emph{Proc. ICML}, 2019.
+\bibitem{unet} O.~Ronneberger, P.~Fischer, and T.~Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' in \emph{Proc. MICCAI}, 2015.
+\bibitem{fgadr} Y.~Zhou, B.~Wang, L.~Huang, S.~Cui, and L.~Shao, ``A benchmark for studying diabetic retinopathy: Segmentation, grading, and transferability,'' \emph{IEEE Trans. Med. Imaging}, vol.~40, no.~3, pp.~818--828, 2021.
+\bibitem{idrid} P.~Porwal \emph{et al.}, ``Indian Diabetic Retinopathy Image Dataset (IDRiD): A database for diabetic retinopathy screening research,'' \emph{Data}, vol.~3, no.~3, p.~25, 2018. doi:10.21227/H25W98.
+\bibitem{clahe} K.~Zuiderveld, ``Contrast limited adaptive histogram equalization,'' in \emph{Graphics Gems IV}, Academic Press, 1994, pp.~474--485.
+\bibitem{smp} P.~Iakubovskii, ``Segmentation Models PyTorch,'' GitHub repository, 2019.
+\bibitem{focaltversky} N.~Abraham and N.~M. Khan, ``A novel focal Tversky loss function with improved attention U-Net for lesion segmentation,'' in \emph{Proc. ISBI}, 2019.
+\bibitem{adamw} I.~Loshchilov and F.~Hutter, ``Decoupled weight decay regularization,'' in \emph{Proc. ICLR}, 2019.
+\bibitem{cohen} J.~Cohen, ``Weighted kappa: Nominal scale agreement with provision for scaled disagreement or partial credit,'' \emph{Psychol. Bull.}, vol.~70, no.~4, pp.~213--220, 1968.
+\bibitem{efron} B.~Efron and R.~J. Tibshirani, \emph{An Introduction to the Bootstrap}. Chapman \& Hall, 1993.
+\end{thebibliography}
+
+\end{document}

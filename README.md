@@ -14,13 +14,29 @@ built up step by step so that every step is a controlled comparison with the one
 | B1 | grading only | ✅ done (`B1/`) |
 | B2 | segmentation only, U-Net, DDR masks | ✅ done (`B2/`) |
 | B2F | B2 + FGADR masks | ✅ done (`B2/`) |
-| M1 | shared encoder + grading head + U-Net decoder | in progress |
-| M2 | M1 + uncertainty-weighted losses (Kendall) | planned |
-| M3 | M2 + lesion statistics for grading | planned |
-| M4 | M3 + mean-teacher pseudo-masks (stretch) | planned |
-| Final | best model + flip TTA + 3-seed ensemble, DDR test + IDRiD | planned |
+| M1 | shared encoder + grading head + U-Net decoder, `L_g + λ·L_s` (λ = 1.0 chosen on val) | ✅ done (`M1/`) |
+| M2 | M1 + uncertainty-weighted losses (Kendall) | ✅ done (`M2/`, cluster) |
+| M3 | M2 + lesion statistics for grading | ✅ done (`M3/`, cluster) |
+| M4 | M3 + mean-teacher pseudo-masks (stretch) | not run (future work in the report) |
+| Final | M2 (best on validation) + flip TTA + 3-seed ensemble, DDR test + IDRiD | ✅ done (`Final/`) |
 
-## Results so far (DDR test; nothing was selected on test)
+**Final report (Phase III, IEEE format):** `report/main.tex` + `report/figures/` (upload both to Overleaf).
+Figures are rebuilt from the saved results by `report/src/make_figures.py` and `report/src/make_qualitative.py`.
+
+## Final results
+
+| Final model: M2, 3 seeds + flip4 TTA | DDR test | IDRiD official test (external) |
+|---|---|---|
+| QWK, QWK rule / F1 rule | 0.892 / 0.895 | 0.477 / 0.509 |
+| Macro F1, F1 rule | 0.724 | 0.407 |
+| Referable sens / spec / AUC | 0.849 / 0.968 / 0.975 | 1.000 / 0.205 / 0.867 |
+| Segmentation mean AP (MA / HE / EX / SE) | 0.377 (0.14 / 0.49 / 0.55 / 0.33) | 0.581 (0.31 / 0.57 / 0.80 / 0.64) |
+
+Joint training improved grading over B1 (ensemble QWK 0.896 vs 0.870, paired-bootstrap CI +0.016 to +0.034) but
+lowered segmentation versus B2F (mean AP 0.349 vs 0.407); M2 = M1 within noise; M3 did not help. All numbers:
+`Final/results_M2/`, `M1/runs/*/M1_summary.json`, `M2/runs/*/M2_summary.json`, `M3/runs/*/M3_summary.json`, and the report.
+
+## Baseline results (DDR test; nothing was selected on test)
 
 **B1 grading** (3,759 test photos; CE loss, 3-seed ensemble + flip4 TTA):
 
@@ -60,6 +76,10 @@ B2/                          segmentation baselines
   runs/                      per run: config, logs, val thresholds, export manifest; G2 loss decision;
                              eval_test/ = DDR test scores
   figures/
+M1/                          M1_multitask_fixed.ipynb (run here), runs/M1_602e38d5a9/ (results, predictions)
+M2/, M3/                     executed notebooks from the cluster + runs/ (results, val/test predictions)
+Final/                       Final_M2.ipynb (source src/final_m2.py): M2 ensemble on DDR test + IDRiD; results_M2/
+report/                      final IEEE paper (main.tex), figures/, src/ (figure scripts)
 shared/                      for M1-M4
   M1_split.csv               one split file for grading and segmentation
   decision_rules.py          both B1 decision rules (QWK cut-points, macro-F1 class weights)
@@ -80,6 +100,8 @@ The weights are too large for the repository itself, so they are attached to the
 | `B1_weights.zip` | B1 grading, CE loss, seeds 42 / 43 / 44 (EMA weights, best validation epoch) | 130 MB |
 | `B2_weights.zip` | B2 segmentation (DDR masks), seeds 0 / 1 / 2 (best validation step) | 160 MB |
 | `B2F_weights.zip` | B2F segmentation (DDR + FGADR masks), seeds 0 / 1 / 2 | 160 MB |
+| `M1_weights.zip` | M1 joint model, λ = 1.0, seeds 42 / 43 / 44 (EMA, best validation score) | 160 MB |
+| `M2_weights.zip` | M2 = **final model**, seeds 42 / 43 / 44 (needed by `Final/Final_M2.ipynb`) | 160 MB |
 
 **Unzip each one in the repository root.** The zips contain the full paths, so every `best.pt` lands in its
 own run folder next to its `config.json`, logs and thresholds. Then:
@@ -92,7 +114,9 @@ seg = load_b2("B2F", seed=0)        # 4 lesion logits (MA, HE, EX, SE); threshol
 
 Inputs must be preprocessed as in training (B1: 1024 px FOV crop + CLAHE + ImageNet normalisation, see the B1
 notebook; B2/B2F: `B2/ddr_preprocess.py`). The B1 coral/reg runs, B2 loss-lock runs and `last.pt` resume
-files are not in the Release (not needed for results; they are on the training laptop).
+files are not in the Release (not needed for results; they are on the training laptop). M1/M2 checkpoints load into
+the network defined in `Final/src/final_m2.py` (`M2Net`; M1 is the same without `log_var`). M3 weights stayed on the
+cluster.
 
 ## Rules every model follows
 
@@ -110,7 +134,7 @@ files are not in the Release (not needed for results; they are on the training l
 |---|---|
 | DDR | `~/dr-data/DDR/` (`DR_grading/`, `lesion_segmentation/`) |
 | FGADR | `data/FGADR/fgadr_extracted/` (folder with `metadata.csv`) |
-| IDRiD | `data/IDRiD/` (to be added) |
+| IDRiD | `data/IDRiD/` (official parts A and B from IEEE DataPort, DOI 10.21227/H25W98, unzipped) |
 
 ## Environment
 
@@ -130,3 +154,6 @@ pip install -r requirements.txt
 - **B2 / B2F:** `bash B2/start_b2.sh` (edit the paths inside first), open the notebook, run all with the default
   `RUN` (smoke test), then set `RUN = dict(smoke=False, lock=True, full=True, export=True)` (B2F: `lock=False`).
   About 2 h for B2, 1.5 h for B2F.
+- **M1:** open `M1/M1_multitask_fixed.ipynb` and run all (needs B2's cache; ~6.5 min per epoch, 4 runs).
+- **Final:** unzip `M2_weights.zip` in the repo root, open `Final/Final_M2.ipynb`, run all (~15-20 min, no
+  training; builds the IDRiD cache in `~/idrid_cache/` on the first run).

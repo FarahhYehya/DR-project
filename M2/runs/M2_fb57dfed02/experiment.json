@@ -1,0 +1,78 @@
+{
+ "code": "m2-uw-v1",
+ "settings": {
+  "ACCUM": 4,
+  "B_G": 4,
+  "B_S": 4,
+  "CLASS_W": [
+   0.7518847,
+   1.8777398,
+   0.8184163,
+   1.5487849,
+   1.5793317
+  ],
+  "CLIP": 1.0,
+  "CROP": 512,
+  "EMA": 0.998,
+  "ENCODER": "efficientnet-b3",
+  "ENC_REWARM_STEPS": 200,
+  "EPOCHS": 14,
+  "LR_ENC": 0.0002,
+  "LR_HEAD": 0.001,
+  "LR_SEG": 0.0003,
+  "LR_UW": 0.001,
+  "OVERLAP": "drop_from_grading_eval",
+  "PATIENCE": 4,
+  "POS_WEIGHT": [
+   17.3071,
+   8.609,
+   10.6815,
+   22.3512
+  ],
+  "SEG_CROPS_TOTAL": 48000,
+  "SIZE": 1024,
+  "SMOKE": false,
+  "TTA": {
+   "none": [
+    []
+   ],
+   "hflip": [
+    [],
+    [
+     3
+    ]
+   ],
+   "flip4": [
+    [],
+    [
+     3
+    ],
+    [
+     2
+    ],
+    [
+     2,
+     3
+    ]
+   ]
+  },
+  "UW_INIT": 0.0,
+  "WARMUP_EPOCHS": 2,
+  "WARMUP_STEPS": 200,
+  "WD": 0.01,
+  "centre_frac": 0.5,
+  "class_probs": [
+   0.35,
+   0.15,
+   0.15,
+   0.35
+  ],
+  "dice_smooth": 1.0,
+  "extra_mix": 0.5,
+  "neg_frac": 0.25,
+  "neg_weight": 0.1
+ },
+ "split_sha": "d5d3fbab863e856d0649a68b595d6f2650a8a5870d3e67aa43ddc586ac2e18a8",
+ "b2_meta_sha": "57f73f2de7befc39221e8c9625a76c9a94b0d60fc093c8be18fcf83c35c24564",
+ "fgadr_meta_sha": "c51589a3968a19ed905966c7c9cd834b031bb09a7e67262a558ba765e2fdc719"
+}

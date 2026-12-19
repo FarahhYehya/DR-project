@@ -1,0 +1,8 @@
+{
+ "best_score": 1.4920091940337423,
+ "seg_crops": 48000,
+ "epochs_run": 14,
+ "final_w_grade": 1.078406810760498,
+ "final_w_seg": 0.6435331106185913,
+ "final_eff_lambda": 0.5967442989349365
+}

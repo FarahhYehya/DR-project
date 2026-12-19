@@ -1,0 +1,9 @@
+{
+ "fingerprint": "fb57dfed02",
+ "loss_weighting": "uncertainty (Kendall 2018)",
+ "uw_init": 0.0,
+ "lr_uw": 0.001,
+ "seed": 43,
+ "epochs": 14,
+ "amp": "torch.bfloat16"
+}
